@@ -47,6 +47,14 @@ Réglages enregistrés dans `config/citizenvoice-client.properties`.
 
 Cliquer sur un code dans le chat le copie.
 
+### Appel privé (admins)
+- `/voix prive <joueur>` : réservé aux admins **en service** (`/cadmin` ON, ou vrai OP). L'admin et le joueur
+  s'entendent à plein volume, à n'importe quelle distance (même dans une autre dimension), et **personne d'autre
+  ne les entend**. Ils continuent d'entendre les joueurs autour d'eux.
+- Rappel « 🔒 Appel privé avec … » affiché au-dessus de la barre d'objets (et sur la page web pour la console).
+- `/voix prive stop` (admin ou joueur) pour terminer. Fin automatique si l'un se déconnecte ou si l'admin
+  repasse hors service.
+
 ## Serveur
 - Port du site : **30053** (`port=` dans la config). HTTPS obligatoire pour le micro des navigateurs :
   certificat auto-signé généré automatiquement (avertissement à la 1re visite → « Paramètres avancés » → « Continuer »),

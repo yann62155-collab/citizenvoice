@@ -237,7 +237,8 @@
   }
 
   function renderState(m) {
-    if (!m.inGame) setStatus('warn', 'Connecté — rejoins le serveur en jeu pour parler');
+    if (m.pv) setStatus('on', '🔒 Appel privé avec ' + m.pv + ' — personne d’autre ne vous entend');
+    else if (!m.inGame) setStatus('warn', 'Connecté — rejoins le serveur en jeu pour parler');
     else setStatus('on', muted ? 'En jeu — micro coupé' : (m.speaking ? (whisper ? 'En jeu — tu chuchotes…' : 'En jeu — tu parles…') : 'En jeu — on t’entend'));
     const ul = $('near');
     ul.textContent = '';

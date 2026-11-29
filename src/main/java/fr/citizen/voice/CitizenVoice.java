@@ -53,6 +53,7 @@ public final class CitizenVoice {
     /** Joueurs à qui envoyer le code automatiquement (ticks restants). */
     private static final Map<UUID, Integer> JOIN_DELAY = new ConcurrentHashMap<>();
     private static Method bedrockCheck;
+    private static Method adminCheck;
     private static int tick;
 
     public CitizenVoice(IEventBus modBus, ModContainer container) {
@@ -73,6 +74,13 @@ public final class CitizenVoice {
         NeoForge.EVENT_BUS.addListener(CitizenVoice::onLogout);
         NeoForge.EVENT_BUS.addListener(CitizenVoice::onRespawn);
         NeoForge.EVENT_BUS.addListener(CitizenVoice::onCommands);
+        if (ModList.get().isLoaded("citizenadmin")) {
+            try {
+                adminCheck = Class.forName("fr.citizen.admin.AdminService").getMethod("canUseTools", ServerPlayer.class);
+            } catch (Throwable t) {
+                LOG.warn("Citizen Admin présent mais API introuvable : {}", t.toString());
+            }
+        }
         if (ModList.get().isLoaded("citizenbedrock")) {
             try {
                 bedrockCheck = Class.forName("fr.citizen.bedrock.BedrockPlayers").getMethod("isBedrock", UUID.class);
@@ -170,6 +178,7 @@ public final class CitizenVoice {
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         UUID u = e.getEntity().getUUID();
+        endPrivate(u, "déconnexion");
         ONLINE.remove(u);
         JOIN_DELAY.remove(u);
         Players.remove(u);
@@ -191,6 +200,11 @@ public final class CitizenVoice {
         ONLINE.keySet().removeIf(u -> !seen.contains(u));
 
         if (tick % 40 == 0) {
+            try {
+                tickPrivate();
+            } catch (Throwable t) {
+                LOG.error("Appel privé", t);
+            }
             try {
                 QrDisplay.tick(srv, hub, config);
             } catch (Throwable t) {
@@ -228,6 +242,74 @@ public final class CitizenVoice {
     }
 
     // ------------------------------------------------------------------ message avec le code
+
+    /**
+     * Admin autorisé à parler en privé : admin Citizen Admin en service (/cadmin ON), ou vrai OP.
+     * Sans Citizen Admin sur le serveur : OP niveau 2.
+     */
+    static boolean isAdmin(ServerPlayer p) {
+        if (adminCheck != null) {
+            try {
+                return (Boolean) adminCheck.invoke(null, p);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return p.hasPermissions(2);
+    }
+
+    static void startPrivate(ServerPlayer admin, ServerPlayer target) {
+        String an = admin.getGameProfile().getName();
+        String tn = target.getGameProfile().getName();
+        endPrivate(admin.getUUID(), null);
+        endPrivate(target.getUUID(), null);
+        hub.startPrivate(admin.getUUID(), an, target.getUUID(), tn);
+        admin.sendSystemMessage(Component.literal("§d§l🔒 Appel privé avec " + tn + "§r§d : vous seuls vous entendez, "
+                + "à n'importe quelle distance. Fin : §f/voix prive stop"));
+        if (!hub.canHear(target.getUUID())) {
+            admin.sendSystemMessage(Component.literal("§7(" + tn + " n'est pas encore connecté au chat vocal : il t'entendra dès qu'il le sera.)"));
+        }
+        target.sendSystemMessage(Component.literal("§d§l🔒 L'administrateur " + an + " te parle en privé.§r§d "
+                + "Personne d'autre ne vous entend."));
+    }
+
+    /** Termine l'appel privé de ce joueur et prévient les deux participants. */
+    static void endPrivate(UUID u, String reason) {
+        String myName = hub.privateName(u);
+        UUID other = hub.stopPrivate(u);
+        if (other == null) {
+            return;
+        }
+        String msg = "§d🔒 Appel privé terminé" + (reason != null ? " (" + reason + ")" : "") + ".";
+        for (UUID x : new UUID[]{u, other}) {
+            ServerPlayer p = ONLINE.get(x);
+            if (p != null) {
+                p.sendSystemMessage(Component.literal(msg));
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.empty()));
+            }
+        }
+    }
+
+    /** Toutes les 2 s : rappel à l'écran, et fin automatique si l'admin quitte son service. */
+    private static void tickPrivate() {
+        for (ServerPlayer p : ONLINE.values()) {
+            UUID other = hub.privatePartner(p.getUUID());
+            if (other == null) {
+                continue;
+            }
+            ServerPlayer o = ONLINE.get(other);
+            if (o == null) {
+                endPrivate(p.getUUID(), "déconnexion");
+                continue;
+            }
+            if (!isAdmin(p) && !isAdmin(o)) {
+                endPrivate(p.getUUID(), "l'administrateur n'est plus en service");
+                continue;
+            }
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.literal(
+                    "§d🔒 Appel privé avec §f" + o.getGameProfile().getName() + " §d— personne d'autre ne vous entend")));
+        }
+    }
 
     /** Message pour un joueur Java PC qui tape /voix. */
     static void sendPcInfo(ServerPlayer p) {

@@ -37,6 +37,9 @@ public final class VoiceHub {
     /** Joueurs PC avec le mod. */
     private final Map<UUID, VoiceListener> pcClients = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastSpoke = new ConcurrentHashMap<>();
+    /** Appels privés admin <-> joueur : chacun pointe vers l'autre. */
+    private final Map<UUID, UUID> privatePartner = new ConcurrentHashMap<>();
+    private final Map<UUID, String> privateNames = new ConcurrentHashMap<>();
     private final Map<String, int[]> failsByIp = new ConcurrentHashMap<>();
     private volatile long failsWindowStart = System.currentTimeMillis();
 
@@ -50,6 +53,42 @@ public final class VoiceHub {
 
     public double distance() {
         return config.distance;
+    }
+
+    // ------------------------------------------------------------------ appels privés (admin)
+
+    /** Démarre un appel privé : ils s'entendent l'un l'autre, partout, et personne d'autre ne les entend. */
+    public void startPrivate(UUID admin, String adminName, UUID target, String targetName) {
+        stopPrivate(admin);
+        stopPrivate(target);
+        privatePartner.put(admin, target);
+        privatePartner.put(target, admin);
+        privateNames.put(admin, adminName);
+        privateNames.put(target, targetName);
+    }
+
+    /** Termine l'appel privé de ce joueur ; renvoie l'autre participant (ou null). */
+    public UUID stopPrivate(UUID u) {
+        UUID other = privatePartner.remove(u);
+        if (other != null) {
+            privatePartner.remove(other, u);
+            privateNames.remove(other);
+        }
+        privateNames.remove(u);
+        return other;
+    }
+
+    public UUID privatePartner(UUID u) {
+        return privatePartner.get(u);
+    }
+
+    public String privateName(UUID u) {
+        return u == null ? null : privateNames.get(u);
+    }
+
+    /** Ce joueur peut-il entendre la voix (navigateur ou mod PC connecté) ? */
+    public boolean canHear(UUID u) {
+        return isConnected(u) || hasPcMod(u);
     }
 
     // ------------------------------------------------------------------ joueurs PC
@@ -288,8 +327,24 @@ public final class VoiceHub {
     // ------------------------------------------------------------------ routage
 
     private void route(UUID sender, Players.Snap from, short[] pcm, boolean whisper) {
-        double max = whisper ? config.distanceChuchotement : distance();
         VoiceListener.Encoded enc = new VoiceListener.Encoded(pcm);
+        UUID partner = privatePartner.get(sender);
+        if (partner != null) {
+            // appel privé : seulement l'autre participant, à plein volume, quelle que soit la distance
+            VoiceListener l = clients.get(partner);
+            if (l == null || !l.isOpen()) {
+                l = pcClients.get(partner);
+            }
+            if (l != null && l.isOpen() && !l.isDeaf()) {
+                try {
+                    l.sendVoice(sender, 1f, 0f, pcm, enc);
+                } catch (Throwable t) {
+                    VoiceLog.error("Envoi de la voix privée impossible", t);
+                }
+            }
+            return;
+        }
+        double max = whisper ? config.distanceChuchotement : distance();
         for (WsConnection l : clients.values()) {
             deliver(l, sender, from, pcm, enc, max);
         }
@@ -339,7 +394,12 @@ public final class VoiceHub {
             }
             Players.Snap me = Players.get(c.uuid);
             StringBuilder sb = new StringBuilder("{\"t\":\"state\",\"inGame\":").append(me != null)
-                    .append(",\"speaking\":").append(isSpeaking(c.uuid, now)).append(",\"near\":[");
+                    .append(",\"speaking\":").append(isSpeaking(c.uuid, now));
+            UUID pv = privatePartner.get(c.uuid);
+            if (pv != null) {
+                sb.append(",\"pv\":").append(json(String.valueOf(privateNames.getOrDefault(pv, "?"))));
+            }
+            sb.append(",\"near\":[");
             if (me != null) {
                 List<Players.Snap> near = new ArrayList<>();
                 for (Players.Snap o : Players.all()) {
