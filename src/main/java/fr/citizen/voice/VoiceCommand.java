@@ -19,6 +19,8 @@ import java.util.List;
  * /voix statut               : (admin) qui est connecté par le navigateur
  * /voix code <joueurs>       : (admin) envoie un nouveau code à des joueurs et te l'affiche
  * /voix voir <joueur>        : (admin) affiche le code d'un joueur sans le lui envoyer
+ * /voix prive <joueur>       : (admin en service /cadmin) parler en privé à un joueur, personne d'autre n'entend
+ * /voix prive stop           : terminer l'appel privé (admin ou joueur)
  * /voix codes                : (admin) liste tous les codes encore valables
  * /voix deconnecter <joueur> : (admin) coupe la voix web d'un joueur
  * /voix recharger            : (admin) relit la config et redémarre le site
@@ -81,6 +83,30 @@ final class VoiceCommand {
                             String fn = note;
                             c.getSource().sendSuccess(() -> codeLine(p.getGameProfile().getName(), fc, fn), false);
                             c.getSource().sendSuccess(() -> Component.literal("§7Adresse : §e" + hub.config().publicUrl()), false);
+                            return 1;
+                        })))
+                .then(Commands.literal("prive")
+                        .then(Commands.literal("stop").executes(c -> {
+                            ServerPlayer p = c.getSource().getPlayerOrException();
+                            if (CitizenVoice.hub().privatePartner(p.getUUID()) == null) {
+                                c.getSource().sendFailure(Component.literal("[Voix] Tu n'es pas en appel privé."));
+                                return 0;
+                            }
+                            CitizenVoice.endPrivate(p.getUUID(), null);
+                            return 1;
+                        }))
+                        .then(Commands.argument("joueur", EntityArgument.player()).executes(c -> {
+                            ServerPlayer admin = c.getSource().getPlayerOrException();
+                            if (!CitizenVoice.isAdmin(admin)) {
+                                c.getSource().sendFailure(Component.literal("[Voix] Réservé aux administrateurs en service (/cadmin)."));
+                                return 0;
+                            }
+                            ServerPlayer target = EntityArgument.getPlayer(c, "joueur");
+                            if (target == admin) {
+                                c.getSource().sendFailure(Component.literal("[Voix] Choisis un autre joueur."));
+                                return 0;
+                            }
+                            CitizenVoice.startPrivate(admin, target);
                             return 1;
                         })))
                 .then(Commands.literal("codes").requires(s -> s.hasPermission(2)).executes(c -> {

@@ -57,7 +57,7 @@ public final class VoiceConfig {
         } catch (IOException e) {
             VoiceLog.error("Lecture de la config impossible", e);
         }
-        int version = intOf(p, "version_config", 1);
+        int version = intOf(p, "version_config", p.isEmpty() ? 2 : 1);
         port = intOf(p, "port", port);
         adressePublique = p.getProperty("adresse_publique", adressePublique).trim();
         https = Boolean.parseBoolean(p.getProperty("https", String.valueOf(https)).trim());
