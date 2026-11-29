@@ -30,6 +30,11 @@ Réglages enregistrés dans `config/citizenvoice-client.properties`.
 (ventilateur, souffle, bourdonnement électrique) en le mesurant en continu ; ~15 dB de bruit en moins, 16 ms de retard.
 
 ## Joueur console / téléphone
+- **QR code** : tant que le joueur console n'est pas connecté au chat vocal, une carte avec un QR code apparaît dans
+  sa main gauche (le code à 6 chiffres est écrit en dessous), et le lien + le code restent affichés au-dessus de sa
+  barre d'objets. Il scanne avec son téléphone : la page s'ouvre avec le code déjà rempli. Tout disparaît dès qu'il est
+  connecté. La carte est seulement affichée (pas un vrai objet) et n'apparaît que si la main gauche est vide.
+  Jamais affiché aux joueurs PC. Désactivable : `qr_console=false` dans la config serveur.
 - 10 s après la connexion : adresse + code à 6 chiffres dans le chat (`/voix` pour un nouveau code).
 - Sur la page : micro auto ou appuyer pour parler, chuchoter, haut-parleur, anti-bruit (celui du téléphone, désactivable), couper le micro, sourdine, volume,
   liste des joueurs à portée avec qui parle.
