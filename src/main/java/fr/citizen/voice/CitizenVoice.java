@@ -174,6 +174,7 @@ public final class CitizenVoice {
         JOIN_DELAY.remove(u);
         Players.remove(u);
         hub.unregisterPc(u);
+        QrDisplay.forget(u);
     }
 
     private static void onTick(ServerTickEvent.Post e) {
@@ -189,6 +190,13 @@ public final class CitizenVoice {
         Players.all().removeIf(s -> !seen.contains(s.uuid()));
         ONLINE.keySet().removeIf(u -> !seen.contains(u));
 
+        if (tick % 40 == 0) {
+            try {
+                QrDisplay.tick(srv, hub, config);
+            } catch (Throwable t) {
+                LOG.error("QR code du chat vocal", t);
+            }
+        }
         if (++tick % 20 == 0 && !JOIN_DELAY.isEmpty()) {
             for (Map.Entry<UUID, Integer> en : JOIN_DELAY.entrySet()) {
                 int left = en.getValue() - 20;

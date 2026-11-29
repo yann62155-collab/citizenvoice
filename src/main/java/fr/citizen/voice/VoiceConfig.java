@@ -24,6 +24,8 @@ public final class VoiceConfig {
     public double distanceChuchotement = 3;
     /** Envoyer automatiquement le code aux joueurs console/mobile (détectés par Citizen Bedrock). */
     public boolean messageAutomatique = true;
+    /** QR code du chat vocal dans la main gauche des joueurs console tant qu'ils ne sont pas connectés. */
+    public boolean qrConsole = true;
     public int dureeCodeMinutes = 10;
     public int dureeSessionHeures = 24;
 
@@ -64,6 +66,7 @@ public final class VoiceConfig {
         distance = doubleOf(p, "distance", distance);
         distanceChuchotement = doubleOf(p, "distance_chuchotement", distanceChuchotement);
         messageAutomatique = Boolean.parseBoolean(p.getProperty("message_automatique", String.valueOf(messageAutomatique)).trim());
+        qrConsole = Boolean.parseBoolean(p.getProperty("qr_console", String.valueOf(qrConsole)).trim());
         dureeCodeMinutes = intOf(p, "duree_code_minutes", dureeCodeMinutes);
         dureeSessionHeures = intOf(p, "duree_session_heures", dureeSessionHeures);
         if (version < 2) {
@@ -107,11 +110,14 @@ public final class VoiceConfig {
                 distance_chuchotement=%s
                 # Envoyer le code automatiquement aux joueurs console/mobile (détectés par Citizen Bedrock)
                 message_automatique=%s
+                # QR code (carte dans la main gauche) + lien et code au-dessus de la barre d'objets,
+                # pour les joueurs console tant qu'ils ne sont pas connectés au chat vocal
+                qr_console=%s
                 # Durée de validité d'un code (minutes) et d'une session navigateur (heures)
                 duree_code_minutes=%d
                 duree_session_heures=%d
                 """.formatted(port, adressePublique, https, certificat, certificatMotDePasse, distance,
-                distanceChuchotement, messageAutomatique, dureeCodeMinutes, dureeSessionHeures);
+                distanceChuchotement, messageAutomatique, qrConsole, dureeCodeMinutes, dureeSessionHeures);
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             w.write(txt);
         } catch (IOException e) {
