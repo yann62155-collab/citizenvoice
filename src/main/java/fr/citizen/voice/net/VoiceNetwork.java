@@ -15,8 +15,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Enregistrement des paquets. Les paquets sont « optionnels » : un joueur sans le mod
- * (Xbox, téléphone via Citizen Bedrock) peut toujours se connecter.
+ * Enregistrement des paquets audio natifs pour les clients Java équipés de CitizenVoice.
+ * Les clients Bedrock sans composant audio natif ne transmettent pas de voix.
  * La voix est traitée directement sur le thread réseau, jamais sur le thread du jeu.
  */
 public final class VoiceNetwork {
