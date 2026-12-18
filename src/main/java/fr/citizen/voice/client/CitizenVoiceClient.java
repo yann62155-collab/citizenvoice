@@ -115,9 +115,9 @@ public final class CitizenVoiceClient {
 
     private static void onTick(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
-        boolean inGame = mc.player != null && mc.screen == null;
-        engine.pttDown = inGame && PTT.isDown();
-        engine.whisperDown = inGame && WHISPER.isDown();
+        // Lecture directe du clavier/souris : marche aussi quand un menu est ouvert (inventaire, coffre, pause...)
+        engine.pttDown = mc.player != null && physicallyDown(mc, PTT);
+        engine.whisperDown = mc.player != null && physicallyDown(mc, WHISPER);
         while (MENU.consumeClick()) {
             if (mc.player != null) {
                 mc.setScreen(new VoiceScreen(mc.screen));
@@ -127,6 +127,36 @@ public final class CitizenVoiceClient {
             config.microCoupe = !config.microCoupe;
             config.save();
         }
+    }
+
+    /**
+     * Touche réellement enfoncée, menu ouvert ou non (Minecraft « relâche » les touches à l'ouverture d'un menu).
+     * Seule exception : pendant la saisie dans une zone de texte (chat, panneau, recherche...), une touche de
+     * caractère (lettre, chiffre, espace...) ne fait pas parler, pour ne pas ouvrir le micro en écrivant.
+     */
+    private static boolean physicallyDown(Minecraft mc, KeyMapping km) {
+        InputConstants.Key key = km.getKey();
+        if (key == null || key.equals(InputConstants.UNKNOWN)) {
+            return false;
+        }
+        long win = mc.getWindow().getWindow();
+        int code = key.getValue();
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(win, code) == GLFW.GLFW_PRESS;
+        }
+        if (key.getType() != InputConstants.Type.KEYSYM) {
+            return false;
+        }
+        if (mc.screen == null) {
+            return km.isDown() || InputConstants.isKeyDown(win, code);
+        }
+        boolean typing = mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen
+                || mc.screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox;
+        boolean printable = code >= GLFW.GLFW_KEY_SPACE && code <= GLFW.GLFW_KEY_GRAVE_ACCENT;
+        if (typing && printable) {
+            return false;
+        }
+        return InputConstants.isKeyDown(win, code);
     }
 
     // ------------------------------------------------------------------ noms RP

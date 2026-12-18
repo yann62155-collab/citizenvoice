@@ -61,3 +61,10 @@ Les mods compatibles peuvent observer les trames PCM 16 kHz du micro déjà ouve
 CitizenVoice affiche le nom RP des joueurs (Citizen Personnage, ou le surnom donné par un admin avec Citizen Noms) :
 indicateur « qui parle » en haut à gauche, messages d'appel privé et `/voix statut` (le pseudo Minecraft est ajouté
 entre parenthèses pour les admins). Sans nom RP, le pseudo Minecraft est utilisé.
+
+## Appuyer pour parler dans les menus
+
+La touche « Appuyer pour parler » (et « Chuchoter ») marche aussi quand un menu est ouvert : inventaire, coffre,
+carte, menu pause, menus des mods Citizen... Seule exception : pendant la saisie dans une zone de texte (chat,
+panneau, recherche), une touche de lettre/chiffre/espace ne fait pas parler. Les touches comme Verr. Maj, Alt ou
+un bouton de souris marchent partout.
