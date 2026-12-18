@@ -55,3 +55,9 @@ Le support vocal Bedrock nécessitera un composant client natif autorisé et com
 ## API micro partagée pour les mods Citizen
 
 Les mods compatibles peuvent observer les trames PCM 16 kHz du micro déjà ouvert par CitizenVoice avec `CitizenVoiceClient.setCommandCapture(Consumer<short[]>)`, puis arrêter l'observation avec `clearCommandCapture()`. Cette API ne crée pas une seconde capture audio et ne transmet pas les trames au réseau par elle-même.
+
+## Noms RP
+
+CitizenVoice affiche le nom RP des joueurs (Citizen Personnage, ou le surnom donné par un admin avec Citizen Noms) :
+indicateur « qui parle » en haut à gauche, messages d'appel privé et `/voix statut` (le pseudo Minecraft est ajouté
+entre parenthèses pour les admins). Sans nom RP, le pseudo Minecraft est utilisé.

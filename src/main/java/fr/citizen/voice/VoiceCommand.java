@@ -33,7 +33,15 @@ final class VoiceCommand {
                 })
                 .then(Commands.literal("statut").requires(s -> s.hasPermission(2)).executes(c -> {
                     VoiceHub hub = CitizenVoice.hub();
-                    List<String> connected = hub.connectedNames();
+                    List<String> connected = new java.util.ArrayList<>();
+                    for (ServerPlayer p : c.getSource().getServer().getPlayerList().getPlayers()) {
+                        if (hub.hasPcMod(p.getUUID())) {
+                            String rp = CitizenVoice.rpName(p);
+                            String hrp = p.getGameProfile().getName();
+                            connected.add(rp.equals(hrp) ? rp : rp + " §7(" + hrp + ")§e");
+                        }
+                    }
+                    connected.sort(String.CASE_INSENSITIVE_ORDER);
                     c.getSource().sendSuccess(() -> Component.literal("§6[Voix] §fMode : §eclient natif Java uniquement"
                             + " §f| Distance : §e" + Math.round(hub.distance()) + " blocs"
                             + " §f| Chuchotement : §e" + Math.round(hub.config().distanceChuchotement) + " blocs"

@@ -129,6 +129,41 @@ public final class CitizenVoiceClient {
         }
     }
 
+    // ------------------------------------------------------------------ noms RP
+
+    private static final java.util.Map<UUID, String> NAME_CACHE = new java.util.HashMap<>();
+    private static long nameCacheAt;
+
+    /**
+     * Nom RP du joueur qui parle (Citizen Personnage / Citizen Noms) : nom affiché du joueur, sans préfixe
+     * d'équipe ni couleurs. Pseudo Minecraft seulement s'il n'a pas de nom RP. Relu toutes les secondes.
+     */
+    private static String rpName(Minecraft mc, UUID u, PlayerInfo pi) {
+        long now = System.currentTimeMillis();
+        if (now - nameCacheAt > 1000) {
+            NAME_CACHE.clear();
+            nameCacheAt = now;
+        }
+        String cached = NAME_CACHE.get(u);
+        if (cached != null) {
+            return cached;
+        }
+        net.minecraft.world.entity.player.Player pl = mc.level != null ? mc.level.getPlayerByUUID(u) : null;
+        String name = pi != null ? pi.getProfile().getName() : (pl != null ? pl.getGameProfile().getName() : "?");
+        if (pl != null) {
+            try {
+                String s = net.minecraft.ChatFormatting.stripFormatting(net.neoforged.neoforge.event.EventHooks
+                        .getPlayerDisplayName(pl, net.minecraft.network.chat.Component.literal(name)).getString());
+                if (s != null && !s.isBlank()) {
+                    name = s.trim();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        NAME_CACHE.put(u, name);
+        return name;
+    }
+
     // ------------------------------------------------------------------ affichage à l'écran
 
     private static void onHud(RenderGuiEvent.Post e) {
@@ -170,7 +205,7 @@ public final class CitizenVoiceClient {
         ClientPacketListener c = mc.getConnection();
         for (UUID u : speaking) {
             PlayerInfo pi = c != null ? c.getPlayerInfo(u) : null;
-            String name = pi != null ? pi.getProfile().getName() : "?";
+            String name = rpName(mc, u, pi);
             g.fill(x - 2, y - 2, x + mc.font.width(name) + 12, y + 10, 0x66000000);
             g.fill(x, y + 1, x + 6, y + 7, 0xFFC9A24A);
             g.drawString(mc.font, name, x + 9, y, 0xFFFFFFFF);

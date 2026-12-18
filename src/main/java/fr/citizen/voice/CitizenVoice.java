@@ -84,6 +84,31 @@ public final class CitizenVoice {
         return hub;
     }
 
+    /** Noms RP (Citizen Personnage / Citizen Noms), relus toutes les secondes. */
+    private static final Map<UUID, String> RP_NAMES = new ConcurrentHashMap<>();
+
+    /**
+     * Nom RP du joueur : celui donné par Citizen Personnage ou Citizen Noms (nom affiché du joueur),
+     * sans préfixe d'équipe ni couleurs. Pseudo Minecraft seulement si le joueur n'a pas de nom RP.
+     */
+    public static String rpName(ServerPlayer p) {
+        String n = RP_NAMES.get(p.getUUID());
+        return n != null ? n : computeRpName(p);
+    }
+
+    private static String computeRpName(ServerPlayer p) {
+        String hrp = p.getGameProfile().getName();
+        try {
+            Component c = net.neoforged.neoforge.event.EventHooks.getPlayerDisplayName(p, Component.literal(hrp));
+            String s = net.minecraft.ChatFormatting.stripFormatting(c.getString());
+            if (s != null && !s.isBlank()) {
+                return s.trim();
+            }
+        } catch (Throwable ignored) {
+        }
+        return hrp;
+    }
+
     public static ServerPlayer onlinePlayer(UUID uuid) {
         return ONLINE.get(uuid);
     }
@@ -126,6 +151,7 @@ public final class CitizenVoice {
         endPrivate(u, "déconnexion");
         ONLINE.remove(u);
         Players.remove(u);
+        RP_NAMES.remove(u);
         hub.unregisterPc(u);
     }
 
@@ -135,12 +161,16 @@ public final class CitizenVoice {
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             seen.add(p.getUUID());
             ONLINE.put(p.getUUID(), p);
-            Players.put(new Players.Snap(p.getUUID(), p.getGameProfile().getName(),
+            if (tick % 20 == 0 || !RP_NAMES.containsKey(p.getUUID())) {
+                RP_NAMES.put(p.getUUID(), computeRpName(p));
+            }
+            Players.put(new Players.Snap(p.getUUID(), rpName(p),
                     p.level().dimension().location().toString(), p.getX(), p.getEyeY(), p.getZ(),
                     p.getYHeadRot(), p.isSpectator()));
         }
         Players.all().removeIf(s -> !seen.contains(s.uuid()));
         ONLINE.keySet().removeIf(u -> !seen.contains(u));
+        RP_NAMES.keySet().removeIf(u -> !seen.contains(u));
 
         if (tick % 40 == 0) {
             try {
@@ -184,8 +214,8 @@ public final class CitizenVoice {
     }
 
     static void startPrivate(ServerPlayer admin, ServerPlayer target) {
-        String an = admin.getGameProfile().getName();
-        String tn = target.getGameProfile().getName();
+        String an = rpName(admin);
+        String tn = rpName(target);
         endPrivate(admin.getUUID(), null);
         endPrivate(target.getUUID(), null);
         hub.startPrivate(admin.getUUID(), an, target.getUUID(), tn);
@@ -232,7 +262,7 @@ public final class CitizenVoice {
                 continue;
             }
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.literal(
-                    "§d🔒 Appel privé avec §f" + o.getGameProfile().getName() + " §d— personne d'autre ne vous entend")));
+                    "§d🔒 Appel privé avec §f" + rpName(o) + " §d— personne d'autre ne vous entend")));
         }
     }
 
