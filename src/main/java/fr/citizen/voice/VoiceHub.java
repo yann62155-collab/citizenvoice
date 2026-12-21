@@ -120,6 +120,7 @@ public final class VoiceHub {
         }
         lastSpoke.put(sender, System.currentTimeMillis());
         route(sender, from, pcm16, whisper);
+        fr.citizen.voice.api.VoiceBridge.publish(sender, pcm16, whisper);
     }
 
     // ------------------------------------------------------------------ codes / sessions web
