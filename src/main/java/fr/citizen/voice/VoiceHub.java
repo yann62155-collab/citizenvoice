@@ -40,6 +40,13 @@ public final class VoiceHub {
     /** Appels privés admin <-> joueur : chacun pointe vers l'autre. */
     private final Map<UUID, UUID> privatePartner = new ConcurrentHashMap<>();
     private final Map<UUID, String> privateNames = new ConcurrentHashMap<>();
+    /** Côté admin de chaque appel privé (sa voix est cachée : seul le joueur visé l'entend). */
+    private final java.util.Set<UUID> privateAdmins = ConcurrentHashMap.newKeySet();
+    /**
+     * Identifiant sous lequel le joueur visé reçoit la voix de l'admin : son jeu ne l'affiche jamais
+     * dans l'indicateur « qui parle », il ne peut donc pas savoir qui lui parle.
+     */
+    public static final UUID HIDDEN_SPEAKER = new UUID(0, 0);
     private final Map<String, int[]> failsByIp = new ConcurrentHashMap<>();
     private volatile long failsWindowStart = System.currentTimeMillis();
 
@@ -65,11 +72,16 @@ public final class VoiceHub {
         privatePartner.put(target, admin);
         privateNames.put(admin, adminName);
         privateNames.put(target, targetName);
+        privateAdmins.add(admin);
     }
 
     /** Termine l'appel privé de ce joueur ; renvoie l'autre participant (ou null). */
     public UUID stopPrivate(UUID u) {
         UUID other = privatePartner.remove(u);
+        privateAdmins.remove(u);
+        if (other != null) {
+            privateAdmins.remove(other);
+        }
         if (other != null) {
             privatePartner.remove(other, u);
             privateNames.remove(other);
@@ -80,6 +92,11 @@ public final class VoiceHub {
 
     public UUID privatePartner(UUID u) {
         return privatePartner.get(u);
+    }
+
+    /** true si ce joueur est l'admin d'un appel privé en cours. */
+    public boolean isPrivateAdmin(UUID u) {
+        return privateAdmins.contains(u);
     }
 
     public String privateName(UUID u) {
@@ -120,7 +137,9 @@ public final class VoiceHub {
         }
         lastSpoke.put(sender, System.currentTimeMillis());
         route(sender, from, pcm16, whisper);
-        fr.citizen.voice.api.VoiceBridge.publish(sender, pcm16, whisper);
+        if (!privateAdmins.contains(sender)) { // la voix cachée de l'admin ne part jamais ailleurs (Discord...)
+            fr.citizen.voice.api.VoiceBridge.publish(sender, pcm16, whisper);
+        }
     }
 
     // ------------------------------------------------------------------ codes / sessions web
@@ -330,27 +349,40 @@ public final class VoiceHub {
     private void route(UUID sender, Players.Snap from, short[] pcm, boolean whisper) {
         VoiceListener.Encoded enc = new VoiceListener.Encoded(pcm);
         UUID partner = privatePartner.get(sender);
-        if (partner != null) {
-            // appel privé : seulement l'autre participant, à plein volume, quelle que soit la distance
-            VoiceListener l = clients.get(partner);
-            if (l == null || !l.isOpen()) {
-                l = pcClients.get(partner);
-            }
-            if (l != null && l.isOpen() && !l.isDeaf()) {
-                try {
-                    l.sendVoice(sender, 1f, 0f, pcm, enc);
-                } catch (Throwable t) {
-                    VoiceLog.error("Envoi de la voix privée impossible", t);
-                }
-            }
+        if (partner != null && privateAdmins.contains(sender)) {
+            // Admin en appel privé : seul le joueur visé l'entend, à plein volume, sans savoir qui parle.
+            sendDirect(partner, HIDDEN_SPEAKER, pcm, enc);
             return;
         }
+        // Voix normale (le joueur visé par un appel privé parle aussi normalement à ceux qui l'entourent)
         double max = whisper ? config.distanceChuchotement : distance();
         for (WsConnection l : clients.values()) {
-            deliver(l, sender, from, pcm, enc, max);
+            if (!java.util.Objects.equals(l.listenerUuid(), partner)) {
+                deliver(l, sender, from, pcm, enc, max);
+            }
         }
         for (VoiceListener l : pcClients.values()) {
-            deliver(l, sender, from, pcm, enc, max);
+            if (!java.util.Objects.equals(l.listenerUuid(), partner)) {
+                deliver(l, sender, from, pcm, enc, max);
+            }
+        }
+        if (partner != null) {
+            // ... et l'admin qui l'appelle l'entend partout, à plein volume
+            sendDirect(partner, sender, pcm, enc);
+        }
+    }
+
+    private void sendDirect(UUID to, UUID speakerId, short[] pcm, VoiceListener.Encoded enc) {
+        VoiceListener l = clients.get(to);
+        if (l == null || !l.isOpen()) {
+            l = pcClients.get(to);
+        }
+        if (l != null && l.isOpen() && !l.isDeaf()) {
+            try {
+                l.sendVoice(speakerId, 1f, 0f, pcm, enc);
+            } catch (Throwable t) {
+                VoiceLog.error("Envoi de la voix privée impossible", t);
+            }
         }
     }
 

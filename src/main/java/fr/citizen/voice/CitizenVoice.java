@@ -213,56 +213,56 @@ public final class CitizenVoice {
         return p.hasPermissions(2);
     }
 
+    /**
+     * Voix privée : l'admin parle au joueur visé, que lui seul entend, à n'importe quelle distance.
+     * Le joueur n'est jamais prévenu (surprise RP) : aucun message, aucun nom affiché. Il continue de parler
+     * normalement aux joueurs autour de lui, et l'admin l'entend partout pendant l'appel.
+     */
     static void startPrivate(ServerPlayer admin, ServerPlayer target) {
-        String an = rpName(admin);
         String tn = rpName(target);
         endPrivate(admin.getUUID(), null);
         endPrivate(target.getUUID(), null);
-        hub.startPrivate(admin.getUUID(), an, target.getUUID(), tn);
-        admin.sendSystemMessage(Component.literal("§d§l🔒 Appel privé avec " + tn + "§r§d : vous seuls vous entendez, "
-                + "à n'importe quelle distance. Fin : §f/voix prive stop"));
+        hub.startPrivate(admin.getUUID(), rpName(admin), target.getUUID(), tn);
+        admin.sendSystemMessage(Component.literal("§d§l🔒 Voix privée vers " + tn + "§r§d : lui seul t'entend, à n'importe "
+                + "quelle distance, sans savoir qui lui parle. Il parle normalement aux joueurs autour de lui, "
+                + "et toi tu l'entends partout. Fin : §f/voix prive stop"));
         if (!hub.canHear(target.getUUID())) {
-            admin.sendSystemMessage(Component.literal("§7(" + tn + " n'est pas encore connecté au chat vocal : il t'entendra dès qu'il le sera.)"));
+            admin.sendSystemMessage(Component.literal("§7(" + tn + " n'a pas le chat vocal actif : il t'entendra dès qu'il l'aura.)"));
         }
-        target.sendSystemMessage(Component.literal("§d§l🔒 L'administrateur " + an + " te parle en privé.§r§d "
-                + "Personne d'autre ne vous entend."));
     }
 
-    /** Termine l'appel privé de ce joueur et prévient les deux participants. */
+    /** Termine l'appel privé de ce joueur. Seul l'admin est prévenu : le joueur visé ne sait rien. */
     static void endPrivate(UUID u, String reason) {
-        String myName = hub.privateName(u);
+        boolean uIsAdmin = hub.isPrivateAdmin(u);
         UUID other = hub.stopPrivate(u);
         if (other == null) {
             return;
         }
-        String msg = "§d🔒 Appel privé terminé" + (reason != null ? " (" + reason + ")" : "") + ".";
-        for (UUID x : new UUID[]{u, other}) {
-            ServerPlayer p = ONLINE.get(x);
-            if (p != null) {
-                p.sendSystemMessage(Component.literal(msg));
-                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.empty()));
-            }
+        ServerPlayer admin = ONLINE.get(uIsAdmin ? u : other);
+        if (admin != null) {
+            admin.sendSystemMessage(Component.literal("§d🔒 Voix privée terminée" + (reason != null ? " (" + reason + ")" : "") + "."));
+            admin.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.empty()));
         }
     }
 
-    /** Toutes les 2 s : rappel à l'écran, et fin automatique si l'admin quitte son service. */
+    /** Toutes les 2 s : rappel à l'écran de l'admin, et fin automatique s'il quitte son service. */
     private static void tickPrivate() {
         for (ServerPlayer p : ONLINE.values()) {
             UUID other = hub.privatePartner(p.getUUID());
-            if (other == null) {
+            if (other == null || !hub.isPrivateAdmin(p.getUUID())) {
                 continue;
             }
             ServerPlayer o = ONLINE.get(other);
             if (o == null) {
-                endPrivate(p.getUUID(), "déconnexion");
+                endPrivate(p.getUUID(), "le joueur s'est déconnecté");
                 continue;
             }
-            if (!isAdmin(p) && !isAdmin(o)) {
-                endPrivate(p.getUUID(), "l'administrateur n'est plus en service");
+            if (!isAdmin(p)) {
+                endPrivate(p.getUUID(), "tu n'es plus en service");
                 continue;
             }
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.literal(
-                    "§d🔒 Appel privé avec §f" + rpName(o) + " §d— personne d'autre ne vous entend")));
+                    "§d🔒 Voix privée vers §f" + rpName(o) + " §d— lui seul t'entend")));
         }
     }
 

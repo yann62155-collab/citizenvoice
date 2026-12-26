@@ -54,7 +54,8 @@ final class VoiceCommand {
                 .then(Commands.literal("prive")
                         .then(Commands.literal("stop").executes(c -> {
                             ServerPlayer p = c.getSource().getPlayerOrException();
-                            if (CitizenVoice.hub().privatePartner(p.getUUID()) == null) {
+                            // le joueur visé ne doit pas savoir qu'il est en appel privé : seul l'admin peut l'arrêter
+                            if (CitizenVoice.hub().privatePartner(p.getUUID()) == null || !CitizenVoice.hub().isPrivateAdmin(p.getUUID())) {
                                 c.getSource().sendFailure(Component.literal("[Voix] Tu n'es pas en appel privé."));
                                 return 0;
                             }

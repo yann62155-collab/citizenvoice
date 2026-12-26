@@ -32,8 +32,11 @@ Le serveur et les clients doivent utiliser Minecraft 1.21.1 et NeoForge 21.1.215
 - Portée du chuchotement par défaut : **3 blocs**.
 - `/voix` : état et aide du vocal selon la plateforme.
 - `/voix statut` : état du vocal (admin).
-- `/voix prive <joueur>` : appel privé entre deux clients Java (admin en service).
-- `/voix prive stop` : terminer l'appel privé.
+- `/voix prive <joueur>` : voix privée d'un admin en service vers un joueur. Seul ce joueur entend l'admin,
+  à n'importe quelle distance, sans être prévenu ni voir qui lui parle (surprise RP). Il continue de parler
+  normalement aux joueurs autour de lui, et l'admin l'entend partout pendant l'appel. La voix de l'admin
+  n'est envoyée nulle part ailleurs (ni aux autres joueurs, ni au pont Discord).
+- `/voix prive stop` : l'admin termine la voix privée (le joueur visé ne peut pas, il ne sait pas qu'elle existe).
 - `/voix recharger` : recharger les distances sans redémarrer de serveur web.
 
 ## Configuration
@@ -59,7 +62,7 @@ Les mods compatibles peuvent observer les trames PCM 16 kHz du micro déjà ouve
 ## Noms RP
 
 CitizenVoice affiche le nom RP des joueurs (Citizen Personnage, ou le surnom donné par un admin avec Citizen Noms) :
-indicateur « qui parle » en haut à gauche, messages d'appel privé et `/voix statut` (le pseudo Minecraft est ajouté
+indicateur « qui parle » en haut à gauche, messages de voix privée côté admin et `/voix statut` (le pseudo Minecraft est ajouté
 entre parenthèses pour les admins). Sans nom RP, le pseudo Minecraft est utilisé.
 
 ## Appuyer pour parler dans les menus
